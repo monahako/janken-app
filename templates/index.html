@@ -1,0 +1,90 @@
+    <!DOCTYPE html>
+    <html lang="ja">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>じゃんけんゲーム</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(20px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+            .hand-option { transition: transform 0.2s, box-shadow 0.2s; }
+            .hand-option:hover { transform: translateY(-10px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        </style>
+    </head>
+    <body class="bg-gray-100 flex items-center justify-center h-screen font-sans">
+        <div id="game-container" class="bg-white rounded-lg shadow-xl p-6 md:p-10 text-center w-full max-w-2xl mx-4">
+            <!-- 開始画面 -->
+            <div id="start-screen">
+                <h1 class="text-4xl font-bold text-gray-800 mb-4">じゃんけんゲーム</h1>
+                <p class="text-gray-600 mb-8">準備ができたらボタンを押してね！</p>
+                <button id="start-button" class="bg-indigo-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-indigo-700 transition duration-300">じゃんけん開始！</button>
+            </div>
+            <!-- ゲーム画面 -->
+            <div id="game-screen" class="hidden">
+                <h2 id="chant" class="text-3xl font-bold text-gray-800 mb-6">さいしょはグー！</h2>
+                <div id="player-options" class="flex justify-center gap-4 md:gap-8">
+                    <div class="hand-option cursor-pointer p-4 border-4 border-transparent rounded-full" data-hand="gu"><span class="text-6xl md:text-8xl">✊</span></div>
+                    <div class="hand-option cursor-pointer p-4 border-4 border-transparent rounded-full" data-hand="choki"><span class="text-6xl md:text-8xl">✌️</span></div>
+                    <div class="hand-option cursor-pointer p-4 border-4 border-transparent rounded-full" data-hand="pa"><span class="text-6xl md:text-8xl">✋</span></div>
+                </div>
+                <p class="mt-6 text-gray-500">自分の手を選んでください</p>
+            </div>
+            <!-- 結果表示画面 -->
+            <div id="result-screen" class="hidden">
+                 <div class="grid grid-cols-3 items-center gap-4 my-6">
+                    <div class="text-center">
+                        <p class="font-bold text-gray-700">あなた</p>
+                        <span id="player-result-hand" class="text-7xl"></span>
+                    </div>
+                    <div class="text-center"><p class="text-5xl font-bold text-red-500">VS</p></div>
+                    <div class="text-center">
+                        <p class="font-bold text-gray-700">あいて</p>
+                        <span id="computer-result-hand" class="text-7xl"></span>
+                    </div>
+                </div>
+                <h2 id="result-message" class="text-4xl font-extrabold mb-8"></h2>
+                <button id="retry-button" class="bg-green-500 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-green-600 transition duration-300">もう一回！</button>
+            </div>
+        </div>
+        <script>
+            const startScreen = document.getElementById('start-screen'), gameScreen = document.getElementById('game-screen'), resultScreen = document.getElementById('result-screen');
+            const startButton = document.getElementById('start-button'), retryButton = document.getElementById('retry-button'), handOptions = document.querySelectorAll('.hand-option');
+            const chant = document.getElementById('chant'), resultMessage = document.getElementById('result-message'), playerResultHand = document.getElementById('player-result-hand'), computerResultHand = document.getElementById('computer-result-hand');
+            const handToEmoji = { gu: '✊', choki: '✌️', pa: '✋' };
+            const resultToMessage = { win: { text: 'あなたの勝ち！', color: 'text-amber-500' }, lose: { text: 'あなたの負け...', color: 'text-blue-500' }, draw: { text: 'あいこでしょ！', color: 'text-gray-700' } };
+            startButton.addEventListener('click', startGame);
+            retryButton.addEventListener('click', startGame);
+            handOptions.forEach(option => { option.addEventListener('click', () => { play(option.dataset.hand); }); });
+            function startGame() {
+                startScreen.classList.add('hidden'); resultScreen.classList.add('hidden'); gameScreen.classList.remove('hidden'); resultScreen.classList.remove('fade-in');
+                chant.textContent = 'じゃんけん...';
+                setTimeout(() => { if (!gameScreen.classList.contains('hidden')) { chant.textContent = 'ポン！'; } }, 800);
+            }
+            async function play(playerHand) {
+                try {
+                    const response = await fetch('/janken', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player_hand: playerHand }) });
+                    if (!response.ok) throw new Error('Network response was not ok');
+                    const data = await response.json();
+                    displayResult(data);
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    resultMessage.textContent = 'エラーが発生しました。';
+                    resultMessage.className = 'text-4xl font-extrabold mb-8 text-red-500';
+                }
+            }
+            function displayResult(data) {
+                gameScreen.classList.add('hidden'); resultScreen.classList.remove('hidden'); resultScreen.classList.add('fade-in');
+                playerResultHand.textContent = handToEmoji[data.player_hand];
+                computerResultHand.textContent = handToEmoji[data.computer_hand];
+                const messageInfo = resultToMessage[data.result];
+                resultMessage.textContent = messageInfo.text;
+                resultMessage.className = `text-4xl font-extrabold mb-8 ${messageInfo.color}`;
+                if (data.result === 'draw') { setTimeout(() => { startGame(); }, 1200); }
+            }
+        </script>
+    </body>
+    </html>
